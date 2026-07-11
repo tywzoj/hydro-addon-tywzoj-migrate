@@ -271,6 +271,7 @@ async function migrateAdditionalFiles(ctx: IMigrateProblemContext): Promise<void
         const pdoc = await ProblemModel.get(problemDomain, pidMap[pid], undefined, true);
 
         if (resume && pdoc?.additional_file?.findIndex((i) => i.name === filename) !== -1) {
+            singleTaskDone();
             continue;
         }
 
