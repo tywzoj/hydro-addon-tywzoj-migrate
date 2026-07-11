@@ -250,7 +250,7 @@ async function migrateContent(ctx: IMigrateProblemContext) {
 async function migrateAdditionalFiles(ctx: IMigrateProblemContext): Promise<void> {
     const {
         report,
-        args: { problemDomain, dataDir },
+        args: { problemDomain, dataDir, resume },
         pidMap,
         additionalFilePidMap,
     } = ctx;
@@ -267,11 +267,18 @@ async function migrateAdditionalFiles(ctx: IMigrateProblemContext): Promise<void
         const md5 = file.name;
         if (!additionalFilePidMap[md5]) continue;
         const pid = additionalFilePidMap[md5];
+        const filename = `${pid}_additional_file.zip`;
+        const pdoc = await ProblemModel.get(problemDomain, pidMap[pid], undefined, true);
+
+        if (resume && pdoc?.additional_file?.findIndex((i) => i.name === filename) !== -1) {
+            continue;
+        }
+
         try {
             await ProblemModel.addAdditionalFile(
                 problemDomain,
                 pidMap[pid],
-                `${pid}_additional_file.zip`,
+                filename,
                 path.join(additionalFilePath, file.name),
             );
         } catch (e) {
@@ -287,7 +294,7 @@ async function migrateAdditionalFiles(ctx: IMigrateProblemContext): Promise<void
 async function migrateTestdata(ctx: IMigrateProblemContext) {
     const {
         report,
-        args: { problemDomain, dataDir },
+        args: { problemDomain, dataDir, resume },
         pidConfigYamlMap,
         pidMap,
     } = ctx;
@@ -310,9 +317,12 @@ async function migrateTestdata(ctx: IMigrateProblemContext) {
         const pdoc = await ProblemModel.get(problemDomain, pidMap[pid], undefined, true);
         if (!pdoc) continue;
 
+        const existingTestdataFiles = pdoc.data.map((data) => data.name);
+
         try {
             for (const testdataFile of testdataFiles) {
                 if (testdataFile.isDirectory()) continue;
+                if (resume && existingTestdataFiles.includes(testdataFile.name)) continue;
 
                 await ProblemModel.addTestdata(
                     problemDomain,
@@ -368,6 +378,7 @@ async function migrateTestdata(ctx: IMigrateProblemContext) {
 
                 if (syzojConfigYml.extraSourceFiles && syzojConfigYml.extraSourceFiles.length > 0) {
                     for (const { name: sourceName, dest } of syzojConfigYml.extraSourceFiles[0].files) {
+                        if (resume && existingTestdataFiles.includes(dest)) continue;
                         await ProblemModel.addTestdata(
                             problemDomain,
                             pdoc.docId,
@@ -393,12 +404,14 @@ async function migrateTestdata(ctx: IMigrateProblemContext) {
                 }
             }
 
-            await ProblemModel.addTestdata(
-                problemDomain,
-                pdoc.docId,
-                "config.yaml",
-                Buffer.from(yaml.dump(configYaml)),
-            );
+            if (!resume || !existingTestdataFiles.includes("config.yaml")) {
+                await ProblemModel.addTestdata(
+                    problemDomain,
+                    pdoc.docId,
+                    "config.yaml",
+                    Buffer.from(yaml.dump(configYaml)),
+                );
+            }
         } catch (e) {
             report({ message: `Failed to migrate testdata for ${pid}: ${(e as Error)?.message}` });
         } finally {

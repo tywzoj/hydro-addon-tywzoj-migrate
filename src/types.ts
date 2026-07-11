@@ -16,6 +16,7 @@ export interface IMigrateArgs {
     modules: E_MigrateModules[];
     randomMail: E_RandomMail;
     owner: number;
+    resume: boolean;
 }
 
 export interface IMigrateContext {

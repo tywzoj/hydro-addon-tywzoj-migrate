@@ -63,6 +63,7 @@ export function apply(ctx: Context) {
             }),
             randomMail: Schema.union(["never", "needed", "always"]).default("never"),
             owner: Schema.number().default(1),
+            resume: Schema.boolean().default(false),
         }),
         migrate,
     );
